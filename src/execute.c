@@ -351,6 +351,19 @@ static int is_break_error(jv error) {
   return ret;
 }
 
+// Same as jv_cmp on two numbers, without copying or freeing them.
+// Numbers with literals are compared by jv_cmp to keep their precision.
+static int range_cmp(jv a, jv b) {
+#ifdef USE_DECNUM
+  if (jv_number_has_literal(a) && jv_number_has_literal(b))
+    return jv_cmp(jv_copy(a), jv_copy(b));
+#endif
+  double da = jv_number_value(a), db = jv_number_value(b);
+  if (da != da) return -1;
+  if (db != db) return 1;
+  return da < db ? -1 : da == db ? 0 : 1;
+}
+
 #define ON_BACKTRACK(op) ((op)+NUM_OPCODES)
 
 jv jq_next(jq_state *jq) {
@@ -538,7 +551,7 @@ jv jq_next(jq_state *jq) {
         jv_free(max);
         jv_free(step);
         goto do_backtrack;
-      } else if (jv_cmp(jv_copy(*var), jv_copy(max)) * jv_cmp(jv_copy(step), jv_number(0)) >= 0) {
+      } else if (range_cmp(*var, max) * range_cmp(step, jv_number(0)) >= 0) {
         jv_free(max);
         jv_free(step);
         goto do_backtrack;
